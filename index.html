@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Datum order game</title>
+<meta name="claude:search" content="A 3D game that teaches GD&T datum reference frames to complete beginners. Students seat an imperfect four-hole plate on three datum planes, see how an unclear datum order changes the hole measurements, write a feature control frame, calculate position and inspect parts. Yellow stage, teal plate, eight stages plus an open lab. Also known as a 3-2-1 locating or implied datum simulator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Same family as the Boundary gauge game: yellow stage, teal part, black ink, red for contact and errors */
+:root{color-scheme:light dark;--stage:light-dark(#ffe04a,#0f4039);--bg:light-dark(#fff,#101c1a);--ink:light-dark(#141414,#eef6f3);--soft:light-dark(#565656,#a9bdb7);--line:light-dark(#141414,#5d7a73);--teal:light-dark(#0b7566,#6fdcc7);--tint:light-dark(#e2f6f1,#1a332e);--red:light-dark(#c8174a,#ff7d9d);--frame:#ffe94d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,button,.big,.fcf,.tag{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;font-weight:700}
+button{font-size:17px;min-height:44px;padding:6px 14px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg)}button.go{background:var(--teal);color:var(--bg);border-color:var(--teal)}button:disabled{opacity:.45;cursor:default}button.on:disabled{opacity:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{height:100%;display:grid;grid-template:auto auto minmax(0,44fr) minmax(0,56fr)/minmax(0,1fr)}
+header{display:flex;align-items:center;gap:10px;padding:6px 16px;border-bottom:2px solid var(--line)}
+header h1{font-size:20px;line-height:1.1;margin:0;flex:1}#score{font:700 17px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+#prog{padding:5px 16px 7px;border-bottom:2px solid var(--line);font-size:14px;line-height:1.3}#prog p{margin:0 0 4px;display:flex;justify-content:space-between;gap:10px}
+.bar{height:8px;border-radius:4px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--teal);transition:width .4s}
+#stage{position:relative;background:var(--stage);overflow:hidden}#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#tools{position:absolute;left:10px;bottom:10px;display:flex;gap:6px}#tools button{font-size:15px;padding:4px 10px}
+#zoomed{position:absolute;right:10px;bottom:10px;font-size:13px;background:var(--bg);padding:2px 8px;border-radius:4px}
+.tag{position:absolute;left:0;top:0;min-height:36px;min-width:36px;padding:2px 9px;font-size:17px;line-height:1.1;background:var(--frame);color:#141414;border:2px solid #141414;border-radius:0;white-space:nowrap}
+.tag:disabled{opacity:1;pointer-events:none}.tag.seen{background:#fff}
+#stamp{position:absolute;top:14px;left:50%;transform:translateX(-50%) rotate(-3deg);font:700 28px/1 "Barlow Semi Condensed",sans-serif;padding:8px 16px;border:4px solid;background:var(--bg);border-radius:6px;opacity:0;pointer-events:none;white-space:nowrap}
+#stamp.show{opacity:1;animation:hit .25s}#stamp.y{color:var(--teal)}#stamp.n{color:var(--red)}
+@keyframes hit{from{transform:translateX(-50%) rotate(-3deg) scale(1.7);opacity:0}}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px}
+#panel{overflow-y:auto;border-top:2px solid var(--line);display:flex;flex-direction:column}
+#body{padding:14px 16px 8px;flex:1}#body h2{font-size:27px;line-height:1.08;margin:0 0 8px}#body p{margin:0 0 10px;max-width:66ch}#body h3{font-size:19px;margin:16px 0 6px}
+.do{background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:6px;font-weight:600}
+#fb{scroll-margin-bottom:70px}
+#nav{position:sticky;bottom:0;background:var(--bg);display:flex;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--line)}#dots{flex:1;font-size:14px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.note{background:var(--tint);padding:10px 12px;border-radius:6px;margin:0 0 10px;max-width:70ch}.note.bad{box-shadow:inset 0 0 0 2px var(--red)}
+.q{font-weight:600;font-size:18px;line-height:1.3}.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px;max-width:560px}.opt button{min-height:50px}.opt small{display:block;font:500 14px/1.2 Barlow,sans-serif}
+.fcf{display:inline-flex;background:var(--frame);color:#141414;border:2px solid #141414;font-size:20px;line-height:1;max-width:100%}
+.fcf>*{border:0;border-right:2px solid #141414;border-radius:0;background:none;color:inherit;font:inherit;display:flex;align-items:center;padding:6px 11px;min-height:44px}.fcf>*:last-child{border-right:0}.fcf>.seen{background:#fff}.fcf>.gap{color:#a08c00}
+.fcf svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;margin:0 0 10px;font-weight:500;max-width:560px}.sl output{font:700 20px "Barlow Semi Condensed",sans-serif}.sl input{grid-column:1/-1;width:100%;height:36px;margin:0;accent-color:var(--teal)}
+.big{font-size:32px;line-height:1.1}
+.bars{display:grid;gap:6px;margin:4px 0 12px;max-width:560px}.bars div{display:grid;grid-template-columns:112px minmax(0,1fr) 96px;gap:8px;align-items:center;font-size:15px}.bars span+span{position:relative;height:18px;background:var(--tint)}.bars i{position:absolute;inset:0 auto 0 0;background:var(--teal)}.bars .r i{background:var(--red)}.bars u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}.bars b{font:700 17px "Barlow Semi Condensed",sans-serif}
+.pl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.pl figure,.four figure{margin:0;border:2px solid var(--line);background:var(--bg)}.pl figure{width:164px;flex:none}.pl>div{flex:1 1 150px}.pl svg,.four svg{display:block;width:100%}
+.four{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px;margin-bottom:10px}figcaption{font-size:14px;line-height:1.25;padding:3px 7px 5px}
+.dw{display:block;width:100%;max-width:330px;margin-bottom:10px}.dw text{font:600 13px Barlow,sans-serif;fill:var(--ink)}
+.boxes{display:flex;gap:6px;align-items:center;margin:0 0 12px;font:700 22px/1 "Barlow Semi Condensed",sans-serif}.boxes div{border:2px dashed var(--soft);border-radius:6px;padding:8px 4px;text-align:center;flex:0 1 92px}.boxes div.f{border-style:solid;border-color:var(--line);background:var(--tint)}.boxes small{display:block;font:500 13px/1.15 Barlow,sans-serif;margin-top:4px}
+#menu{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:5;padding:14px 16px 40px}#menu>div{max-width:860px;margin:auto}#menu h2{font-size:32px;margin:4px 0 12px}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}#list button{text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;padding:10px 14px;gap:0 8px}#list small{font:400 15px/1.35 Barlow,sans-serif;grid-column:1/-1}#list .bar{grid-column:1/-1;margin-top:8px}#list em{font:600 14px/1.3 Barlow,sans-serif;grid-column:1/-1;margin-top:4px}#list .go .bar{background:transparent;box-shadow:inset 0 0 0 1px var(--bg)}#list .go .bar i{background:var(--bg)}
+details{margin:14px 0;border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;font-weight:600;min-height:36px}
+@media(min-width:860px){#app{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) minmax(400px,38%)}header,#prog{grid-column:1/-1;padding-inline:24px}#panel{border-top:0;border-left:2px solid var(--line)}#body{padding:24px 24px 8px}#nav{padding:10px 24px}header h1{font-size:24px}#body h2{font-size:34px}}
+</style>
+<div id="app">
+<header><h1>Datum order game</h1><span id="score">0% done</span><button id="mbtn">Stages</button></header>
+<div id="prog"><p><span id="left">Loading your progress</span><span id="pts"></span></p><div class="bar" id="pbar" role="progressbar" aria-label="Game completed" aria-valuemin="0" aria-valuemax="100"><i style="width:0"></i></div></div>
+<div id="stage"><div id="load">Setting up the 3D workshop…</div><div id="tags"></div><div id="stamp" role="status"></div>
+<div id="tools" hidden><button data-v="iso">3D</button><button data-v="front">Front</button><button data-v="side">Side</button></div><div id="zoomed" hidden></div></div>
+<main id="panel"><div id="body"><h2>Your job: seat the plate</h2><p>A plate must be pushed against three flat surfaces before anyone can measure it. Which surface goes first changes the answer.</p></div>
+<div id="nav"><button id="back">Back</button><span id="dots"></span><button id="next" class="go">Next</button></div></main>
+</div>
+<div id="menu" hidden><div><div class="row"><h2 style="flex:1">Choose a stage</h2><button id="mclose">Close</button></div><p class="big" id="mp" style="margin:0"></p><p id="ml" style="margin:4px 0 10px"></p><div class="row"><button class="go" id="cont">Continue</button><button id="wipe">Start again from 0%</button></div><div id="list"></div>
+<details><summary>Notes for the lecturer</summary>
+<p><b>By the end, a student can:</b> explain why a datum reference frame is needed; state the 3-2-1 contacts; show how implied datums give different results; choose a datum order from function; read a feature control frame; and calculate position from x and y errors.</p>
+<p><b>The part.</b> The four-hole plate from the textbook, in millimetres: 101.6 × 76.2 × 10.67, holes at 25.4 and 76.2 across, 20.32 and 55.37 up. The book’s 1.380 in is taken as the spacing between hole rows, which matches its picture.</p>
+<p><b>Tolerances.</b> The implied drawing allows ±0.127 mm (±.005 in) in x and y. The specified drawing allows position Ø0.36 mm, the circle through the corners of that square, regardless of feature size. The game leaves out MMC bonus so that only the datum order changes the result.</p>
+<p><b>Assumptions.</b> The errors on the plate, the order each department picks, and the assembly order A, B, C are invented for teaching. An implied-datum drawing would permit any order.</p>
+<p><b>What the 3D model simplifies.</b> Contact points are computed on the modelled surface with small-angle motion. A real surface that rocks can have more than one valid seat; the game uses the most stable one. Pins stand for “inside the tolerance zone”, not for a real bolt size. Each hole is judged at the worse end of its axis. Errors are drawn enlarged, but all calculations use true millimetres.</p></details></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),W=101.6,H=76.2,T=10.668,R=4.4,CH=12,TOL=.127,POS=.36,PI=Math.PI,cos=Math.cos;
+const HOLES=[[25.4,55.372],[76.2,55.372],[25.4,20.32],[76.2,20.32]],HN=['Top left','Top right','Bottom left','Bottom right'];
+const DRILL=[[.03,-.02],[-.025,.03],[-.02,.025],[.03,.02]]; // machine error, mm
+const S={sq:.3,tl:.1,wv:.04,drill:'ABC',ex:25};
+/* surface errors, mm. Positive points into the plate for A, B, C */
+const F={
+ A:(x,y)=>S.wv*(.6*cos(9.4*x/W+.6)+.6*cos(8.2*y/H+2)+.25*cos(14*x/W-9*y/H)),
+ B:(x,z)=>S.wv*(.8*cos(10*x/W+.3)+.3*cos(23*x/W+1)+.35*cos(PI*z/T+.8))+S.tl*z/T,
+ C:(y,z)=>S.wv*(.8*cos(9.6*y/H+.1)+.3*cos(21*y/H+2)+.35*cos(PI*z/T+2.2))+S.sq*y/H,
+ front:(x,y)=>S.wv*(.8*cos(8*x/W+2)+.6*cos(9*y/H)),
+ top:x=>S.wv*(.9*cos(11*x/W+1)+.4*cos(25*x/W)),
+ right:y=>S.wv*(.9*cos(10*y/H+2)+.4*cos(23*y/H))
+};
+
+/* mesh: 5x5 blocks, four of them polar around holes. e = evaluation point, collapses to the hole centre */
+const N=8,xs=[0,15.4,35.4,66.2,86.2,W],ys=[0,10.32,30.32,45.372,65.372,H];
+const V=[],TRI=[],key=new Map(),rings=[[],[],[],[]];
+const vert=(x,y,ex,ey)=>{const k=x.toFixed(3)+','+y.toFixed(3);if(!key.has(k)){key.set(k,V.length);V.push([x,y,ex??x,ey??y])}return key.get(k)};
+const chamfer=(x,y)=>{const lim=W-Math.max(0,y-(H-CH));return x<=86.2?x:86.2+(x-86.2)*(lim-86.2)/(W-86.2)};
+const ysub=j=>i=>ys[j]+(ys[j+1]-ys[j])*i/N;
+for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+ const hi=i%2&&j%2?(j==3?0:2)+(i==3?1:0):-1,yy=ysub(j),xx=a=>xs[i]+(xs[i+1]-xs[i])*a/N;
+ if(hi<0){for(let a=0;a<N;a++)for(let b=0;b<N;b++){const p=(m,n)=>vert(chamfer(xx(m),yy(n)),yy(n));const q=[p(a,b),p(a+1,b),p(a+1,b+1),p(a,b+1)];TRI.push(q[0],q[1],q[2],q[0],q[2],q[3])}}
+ else{const [cx,cy]=HOLES[hi],per=[];
+  for(let a=0;a<N;a++)per.push([xx(a),yy(0)]);for(let a=0;a<N;a++)per.push([xx(N),yy(a)]);for(let a=N;a>0;a--)per.push([xx(a),yy(N)]);for(let a=N;a>0;a--)per.push([xx(0),yy(a)]);
+  const RN=5,g=[];for(let r=0;r<=RN;r++)g.push(per.map(([px,py])=>{const s=r/RN,t=Math.atan2(py-cy,px-cx),qx=cx+R*cos(t),qy=cy+R*Math.sin(t);if(r==RN)return vert(px,py);return vert(qx+(px-qx)*s,qy+(py-qy)*s,cx+(px-cx)*s,cy+(py-cy)*s)}));
+  rings[hi]=g[0];const n=per.length;for(let r=0;r<RN;r++)for(let a=0;a<n;a++){const b=(a+1)%n;TRI.push(g[r][a],g[r+1][a],g[r+1][b],g[r][a],g[r+1][b],g[r][b])}}
+}
+const near=(f,s)=>V.map((v,i)=>i).filter(i=>f(V[i])).sort((a,b)=>s(V[a])-s(V[b]));
+const eps=1e-6,walls=[near(v=>v[0]<eps,v=>-v[1]),near(v=>v[1]<eps,v=>v[0]),near(v=>v[0]>W-eps,v=>v[1]),near(v=>v[1]>H-CH-.01&&Math.abs(v[0]+v[1]-(W+H-CH))<.01&&v[0]<W+eps,v=>v[1]),near(v=>v[1]>H-eps,v=>-v[0])];
+if(walls[3].length&&V[walls[3][0]][0]<W-eps)walls[3].unshift(walls[2].at(-1));
+const NZ=4,Zs=[...Array(NZ+1)].map((_,i)=>T*i/NZ);
+
+/* seating: minimum mean gap support, exact contacts on mesh vertices */
+const PTS={A:V.map(v=>[v[0],v[1],0]),B:walls[1].flatMap(i=>Zs.map(z=>[V[i][0],0,z])),C:walls[0].flatMap(i=>Zs.map(z=>[0,V[i][1],z]))};
+// q=[tx,ty,tz,rx,ry,rz]; normal displacement = q[t] + sum sign*q[r]*p[c]
+const FACE={A:{t:2,ax:[[4,-1,0],[3,1,1]],sz:[W,H],h:p=>F.A(p[0],p[1])},B:{t:1,ax:[[5,1,0],[3,-1,2]],sz:[W,T],h:p=>F.B(p[0],p[2])},C:{t:0,ax:[[5,-1,1],[4,1,2]],sz:[H,T],h:p=>F.C(p[1],p[2])}};
+function bary(a,b,c,p){const d=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(Math.abs(d)<1e-9)return null;const u=((p[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(p[1]-a[1]))/d,v=((b[0]-a[0])*(p[1]-a[1])-(p[0]-a[0])*(b[1]-a[1]))/d;return[1-u-v,u,v]}
+function seat(order){
+ const q=[0,0,0,0,0,0],known=new Set(),hits={};
+ [...order].forEach((n,rank)=>{
+  const f=FACE[n],P=PTS[n],free=f.ax.map((a,i)=>i).filter(i=>!known.has(f.ax[i][0]));
+  const h=P.map(p=>f.h(p)+f.ax.reduce((s,[r,g,c])=>s+(known.has(r)?g*q[r]*p[c]:0),0));
+  if(rank==0){
+   const uv=P.map(p=>f.ax.map(a=>p[a[2]])),[w,l]=f.sz,cen=[w*.47,l*.46];
+   const close=(x,y)=>uv.reduce((b,p,i)=>Math.hypot(p[0]-x,p[1]-y)<Math.hypot(uv[b][0]-x,uv[b][1]-y)?i:b,0);
+   let t=[close(0,0),close(w,0),close(0,l)],pl;
+   for(let k=0;k<200;k++){
+    const [a,b,c]=t.map(i=>uv[i]),d=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]),h1=h[t[1]]-h[t[0]],h2=h[t[2]]-h[t[0]];
+    const m=(h1*(c[1]-a[1])-h2*(b[1]-a[1]))/d,o=(h2*(b[0]-a[0])-h1*(c[0]-a[0]))/d;pl=[h[t[0]]-m*a[0]-o*a[1],m,o];
+    let wi=-1,wd=-1e-9;uv.forEach((p,i)=>{const g=h[i]-pl[0]-m*p[0]-o*p[1];if(g<wd){wd=g;wi=i}});if(wi<0)break;
+    let best=null,bv=-1;for(let j=0;j<3;j++){const u=t.slice();u[j]=wi;const e=bary(...u.map(i=>uv[i]),cen);if(e&&Math.min(...e)>bv){bv=Math.min(...e);best=u}}t=best}
+   q[f.t]=-pl[0];f.ax.forEach(([r,g],i)=>{q[r]=-pl[i+1]/g;known.add(r)});hits[n]=t.map(i=>P[i]);
+  }else if(rank==1){
+   const [r,g,c]=f.ax[free[0]],L=f.sz[free[0]],cen=L*.47,u=P.map(p=>p[c]);
+   const low=t=>u.reduce((b,x,i)=>Math.abs(x-t)<eps&&(b<0||h[i]<h[b])?i:b,-1);let a=low(0),b=low(L),m,o;
+   for(let k=0;k<200;k++){m=(h[b]-h[a])/(u[b]-u[a]);o=h[a]-m*u[a];let wi=-1,wd=-1e-9;u.forEach((x,i)=>{const e=h[i]-o-m*x;if(e<wd){wd=e;wi=i}});if(wi<0)break;if(u[wi]<=cen)a=wi;else b=wi}
+   q[f.t]=-o;q[r]=-m/g;known.add(r);hits[n]=[P[a],P[b]];
+  }else{let b=0;h.forEach((x,i)=>{if(x<h[b])b=i});q[f.t]=-h[b];hits[n]=[P[b]]}
+ });return{q,hits}}
+const move=(q,x,y,z)=>[q[0]+q[4]*z-q[5]*y,q[1]+q[5]*x-q[3]*z,q[2]+q[3]*y-q[4]*x];
+
+const n3=v=>v.toFixed(3),n2=v=>v.toFixed(2),wait=ms=>new Promise(r=>setTimeout(r,still?0:ms));
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,NAME={A:'back face',B:'bottom edge',C:'left edge'};
+const DEPT=[['Engineering','ABC'],['Manufacturing','ACB'],['Inspection','BCA']],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* holes are bored true to the setup that held the plate, plus a small machine error */
+let hb=[];
+function bore(){const d=seat(S.drill).q;hb=HOLES.map(([x,y],i)=>{const a=move(d,x,y,0),b=move(d,x,y,T),e=S.err?.[i]||DRILL[i];return[e[0]-a[0],e[1]-a[1],-(b[0]-a[0])/T,-(b[1]-a[1])/T]})}
+function measure(order,pm){const s=seat(order),dev=HOLES.map(([x,y],i)=>{const e=[0,T].map(z=>{const m=move(s.q,x,y,z);return[m[0]+hb[i][0]+z*hb[i][2],m[1]+hb[i][1]+z*hb[i][3]]}),f=p=>pm?Math.max(Math.abs(p[0]),Math.abs(p[1])):2*Math.hypot(...p),p=f(e[0])>=f(e[1])?e[0]:e[1],val=f(p);return{p,val,ok:val<=(pm?TOL:POS)+1e-9}}),worst=dev.reduce((b,d,i)=>d.val>dev[b].val?i:b,0);
+ return{...s,dev,wi:worst,worst:dev[worst].val,ok:dev.every(d=>d.ok)}}
+
+/* ---------- 3D ---------- */
+let G3=null,cur=[0,0,0,0,0,0],raf=0,anim=null,cam={yaw:.62,pitch:.36,zoom:1},camTo=null;
+const LOOSE=[.5,.5,.9,0,0,0],DOF={A:[2,3,4],B:[1,3,5],C:[0,4,5]};
+const freeOf=o=>{const f=new Set([0,1,2,3,4,5]);[...o].forEach(x=>DOF[x].forEach(d=>f.delete(d)));return[...f]};
+/* pose with only the first surfaces of an order seated */
+function partial(full,done){const q=seat(full).q.slice();for(const d of freeOf(done))q[d]+=LOOSE[d];return q}
+function init3d(){
+ const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));$('stage').prepend(r.domElement);r.domElement.setAttribute('aria-label','3D view of the plate and datum planes. Drag to turn it.');
+ const sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(26,1,10,3000);sc.add(new THREE.HemisphereLight(0xffffff,0x8a9a90,.75));const l=new THREE.DirectionalLight(0xffffff,.6);l.position.set(80,160,220);sc.add(l);const l2=new THREE.DirectionalLight(0xffffff,.35);l2.position.set(-80,60,-200);sc.add(l2);
+ const mk=()=>new THREE.MeshLambertMaterial({color:0x2fa892,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}),mats={o:mk(),A:mk(),B:mk(),C:mk()},parts=[];
+ const add=(base,idx,m='o')=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(base.length*3),3));g.setIndex(idx);const h=new THREE.Mesh(g,mats[m]);h.frustumCulled=false;sc.add(h);parts.push({g,base})};
+ add(V.map(v=>[...v,0]),TRI.map((_,i)=>TRI[i-i%3+2-i%3]),'A');add(V.map(v=>[...v,T]),TRI);
+ const strip=(ids,close,m)=>{const b=[],ix=[],n=ids.length;ids.forEach(i=>Zs.forEach(z=>b.push([...V[i],z])));for(let a=0;a<(close?n:n-1);a++)for(let k=0;k<NZ;k++){const p=a*(NZ+1)+k,s=((a+1)%n)*(NZ+1)+k;ix.push(p,s,s+1,p,s+1,p+1)}add(b,ix,m)};
+ walls.forEach((w,i)=>strip(w,false,['C','B'][i]));rings.forEach(x=>strip(x,true));
+ const ln=[],seg=(a,z1,b,z2)=>ln.push([...V[a],z1],[...V[b],z2]);for(const z of[0,T]){walls.forEach(w=>w.slice(1).forEach((b,i)=>seg(w[i],z,b,z)));rings.forEach(w=>w.forEach((a,i)=>seg(a,z,w[(i+1)%w.length],z)))}walls.forEach(w=>seg(w[0],0,w[0],T));
+ const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(ln.length*3),3));const ls=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x141414}));ls.frustumCulled=false;sc.add(ls);parts.push({g:lg,base:ln,line:1});
+ const planes={},X=120,Y=94,Z=40,O=-6,quad=(n,p)=>{const g=new THREE.BufferGeometry().setFromPoints(p.map(a=>new THREE.Vector3(...a)));g.setIndex([0,1,2,0,2,3]);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false})),b=new THREE.LineLoop(g.clone().setIndex(null),new THREE.LineBasicMaterial({color:0x141414}));sc.add(m,b);planes[n]={m,b}};
+ quad('A',[[O,O,0],[X,O,0],[X,Y,0],[O,Y,0]]);quad('B',[[O,0,O],[X,0,O],[X,0,Z],[O,0,Z]]);quad('C',[[0,O,O],[0,Y,O],[0,Y,Z],[0,O,Z]]);
+ const pins=HOLES.map(()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,T+18,18),new THREE.MeshLambertMaterial());m.rotation.x=PI/2;sc.add(m);return m});
+ const dots=[...Array(6)].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(2.3,20,14),new THREE.MeshBasicMaterial({color:0xd4124c,depthTest:false,transparent:true}));m.renderOrder=9;sc.add(m);return m});
+ G3={r,sc,c,mats,parts,planes,pins,dots};
+ new ResizeObserver(()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;r.setSize(w,h,false);c.aspect=w/h;draw()}).observe($('stage'));
+ const el=r.domElement,P=new Map();let pd=0;
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);pd=0;camTo=null};
+ el.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];P.set(e.pointerId,n);if(P.size===1){cam.yaw-=(n[0]-o[0])*.008;cam.pitch=clamp(cam.pitch+(n[1]-o[1])*.008,-1.3,1.45)}else{const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)cam.zoom=clamp(cam.zoom*d/pd,.5,3);pd=d}draw()};
+ el.onpointerup=el.onpointercancel=e=>{P.delete(e.pointerId);pd=0};el.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=clamp(cam.zoom*Math.exp(-e.deltaY*.001),.5,3);draw()},{passive:false})}
+const VIEW={iso:[.62,.36],front:[0,0],side:[PI/2,0],back:[PI-.6,.3],low:[.5,-.45],left:[-.75,.25]};
+function view(v,now){camTo=[...VIEW[v]];cam.zoom=1;if(now||still){[cam.yaw,cam.pitch]=camTo;camTo=null}draw()}
+/* cache of the deformed plate before it is moved; rebuilt only when its errors change */
+function rebuild(){bore();if(!G3)return;const k=S.ex,cache={},form=(x,y,z)=>[(1-x/W)*F.C(y,z)+x/W*F.right(y),(1-y/H)*F.B(x,z)+y/H*F.top(x)];
+ const off=z=>cache[z]??=HOLES.map(([x,y],i)=>{const f=form(x,y,z);return[hb[i][0]+z*hb[i][2]-f[0],hb[i][1]+z*hb[i][3]-f[1]]});
+ for(const p of G3.parts){const a=p.g.attributes.position.array;p.body=new Float32Array(a.length);p.base.forEach(([x,y,ex,ey,z],i)=>{const f=form(ex,ey,z),o=off(z),u=clamp((ex-25.4)/50.8,0,1),v=clamp((ey-20.32)/35.052,0,1),w=Math.max(0,Math.min(1,ex/25.4,ey/20.32,(W-ex)/25.4,(H-ey)/20.828,(W+H-CH-ex-ey)/20)),mix=c=>w*((1-v)*((1-u)*o[2][c]+u*o[3][c])+v*((1-u)*o[0][c]+u*o[1][c]));
+  a[i*3]=p.body[i*3]=x+k*(f[0]+mix(0));a[i*3+1]=p.body[i*3+1]=y+k*(f[1]+mix(1));a[i*3+2]=p.body[i*3+2]=z+k*((1-z/T)*F.A(x,y)+z/T*F.front(x,y))});if(!p.line)p.g.computeVertexNormals()}
+ $('zoomed').hidden=false;$('zoomed').textContent=k>1?`Errors drawn ${Math.round(k)}× larger`:'True size';draw()}
+const draw=()=>{if(G3&&!raf)raf=requestAnimationFrame(render)};
+function render(t){raf=0;let more=false;
+ if(anim){const a=anim,k=clamp((performance.now()-a.t0)/a.ms,0,1);a.f(k*k*(3-2*k));if(k>=1){anim=null;a.r(true)}else more=true}
+ if(camTo){cam.yaw+=(camTo[0]-cam.yaw)*.16;cam.pitch+=(camTo[1]-cam.pitch)*.16;if(Math.hypot(camTo[0]-cam.yaw,camTo[1]-cam.pitch)<.004){[cam.yaw,cam.pitch]=camTo;camTo=null}more=true}
+ let q=cur;if(S.wob&&!still&&!anim){q=cur.slice();const s=t/650;for(const d of freeOf(S.wob==='*'?'':S.wob))q[d]+=(d<3?.16:.0022)*Math.sin(s*(1+d*.13)+d);more=true}
+ const k=S.ex,{c,r,sc}=G3;
+ for(const {g,base,body} of G3.parts){const a=g.attributes.position.array;for(let i=0,j=0;i<base.length;i++,j+=3){const x=base[i][0],y=base[i][1],z=base[i][4];a[j]=body[j]+k*(q[0]+q[4]*z-q[5]*y);a[j+1]=body[j+1]+k*(q[1]+q[5]*x-q[3]*z);a[j+2]=body[j+2]+k*(q[2]+q[3]*y-q[4]*x)}g.attributes.position.needsUpdate=true}
+ let n=0;G3.dots.forEach(d=>d.visible=false);const hits=S.hits||{};
+ for(const f in hits)for(const p of hits[f]){const m=move(q,...p),o=p.map((v,i)=>v+k*m[i]);o[FACE[f].t]+=k*FACE[f].h(p);const d=G3.dots[n++];if(d){d.position.set(...o);d.visible=true;d.material.opacity=f==='A'&&cos(cam.yaw)>.12?.38:1}}
+ for(const f of'ABC'){const on=S.planes.includes(f);G3.planes[f].m.visible=G3.planes[f].b.visible=on;G3.mats[f].color.set(S.hi===f?0xe8557f:0x2fa892)}
+ G3.pins.forEach((p,i)=>{p.visible=!!S.pins;if(S.pins){const s=S.pins[i];p.position.set(...HOLES[i],(T+18)/2+(s.z||0));p.material.color.set(s.bad?0xd4124c:0x30353b)}});
+ const d=(c.aspect>1.3?245:245*1.3/c.aspect)/cam.zoom,cp=cos(cam.pitch),C=S.planes?[55,36,10]:[51,34,5];c.position.set(C[0]+d*Math.sin(cam.yaw)*cp,C[1]+d*Math.sin(cam.pitch),C[2]+d*cos(cam.yaw)*cp);c.lookAt(...C);c.updateProjectionMatrix();c.updateMatrixWorld();r.render(sc,c);putTags(c);if(more)draw()}
+const PA={A:[108,86,0],B:[108,0,34],C:[0,84,34]},PP={A:[62,34,0],B:[52,-2,6],C:[-2,38,6]};
+function tags(){$('tags').innerHTML=(S.tags||[]).map(f=>`<button class="tag${S.seen?.[f]?' seen':''}" data-t="${f}"${S.onTag?'':' disabled'} aria-label="Datum ${f}, ${NAME[f]}">${f}${S.cnt?.[f]?`: ${S.cnt[f]} ${S.cnt[f]===1?'point':'points'}`:''}</button>`).join('');$('tags').querySelectorAll('button').forEach(b=>b.onclick=()=>S.onTag?.(b.dataset.t));draw()}
+function putTags(c){const w=$('stage').clientWidth,h=$('stage').clientHeight,v=new THREE.Vector3(),put=[];for(const e of $('tags').children){v.set(...(S.planes?PA:PP)[e.dataset.t]).project(c);const ew=e.offsetWidth;let x=clamp((v.x+1)/2*w-ew/2,6,w-ew-6),y=clamp((1-v.y)/2*h-18,6,h-96);for(const p of put)if(x<p[0]+p[2]&&p[0]<x+ew&&Math.abs(p[1]-y)<38)y=p[1]+(p[1]>h/2?-40:40);put.push([x,y,ew]);e.style.transform=`translate(${x}px,${y}px)`}}
+const tween=(ms,f)=>new Promise(r=>{anim?.r(false);anim=null;if(still||!G3){f(1);draw();return r(true)}anim={t0:performance.now(),ms,f,r};draw()});
+const glide=(b,ms=850)=>{const a=cur.slice();S.hits=null;return tween(ms,k=>{cur=a.map((v,i)=>v+(b[i]-v)*k)})};
+const counts=o=>Object.fromEntries([...o].map((f,i)=>[f,3-i]));
+/* seat in a full order, show contacts */
+const never=new Promise(()=>{});
+async function sit(order,o={}){const mine=token;S.wob='';S.cnt=null;tags();const s=seat(order);const ok=await glide(s.q);if(mine!==token)return never;if(!ok)return false;S.hits=s.hits;S.cnt=o.quiet?null:counts(order);tags();return true}
+const hole=(m)=>{S.pins=m.dev.map(d=>({bad:!d.ok}));draw()};
+async function pinsIn(m){const mine=token;S.pins=m.dev.map(d=>({z:60,bad:false}));const ok=await tween(1100,k=>{S.pins=m.dev.map(d=>{const end=d.ok?0:T+6,z=Math.max(end,60*(1-k));return{z,bad:!d.ok&&z<=end+.01}})});return mine===token?ok:never}
+let stT;function stamp(txt,y){const s=$('stamp');s.textContent=txt;s.className='';void s.offsetWidth;s.className='show '+(y?'y':'n');clearTimeout(stT);stT=setTimeout(()=>s.className='',2400)}
+const S0={sq:.3,tl:.1,wv:.04,drill:'ABC',ex:25,err:null,planes:'ABC',tags:['A','B','C'],cnt:null,hi:null,wob:'',hits:null,pins:null,onTag:null,seen:null};
+function set(o={},pose){anim?.r(false);anim=null;Object.assign(S,S0,o);rebuild();cur=pose||[...LOOSE];tags();draw()}
+const seated=(o,order)=>{set(o);const s=seat(order);cur=s.q.slice();S.hits=s.hits;S.cnt=counts(order);tags()};
+
+/* ---------- game state ---------- */
+let G={pts:0,stars:{},lv:0,st:0,best:0,got:{}};try{G={...G,...JSON.parse(localStorage.getItem('dog1')||'{}')}}catch{}
+const save=()=>{try{localStorage.setItem('dog1',JSON.stringify(G))}catch{}prog()};
+const isDone=(l,i)=>!!G.got[l+'-'+i],cntD=l=>ST[l].s.filter((_,i)=>isDone(l,i)).length;
+function tally(){let d=0,t=0,nx=null;ST.forEach((L,l)=>{if(L.lab)return;t+=L.s.length;d+=cntD(l);const i=L.s.findIndex((_,i)=>!isDone(l,i));if(!nx&&i>=0)nx=[l,i]});return{d,t,nx,pc:Math.floor(d/t*100)}}
+function prog(){const p=tally(),k=p.t-p.d;$('score').textContent=p.pc+'% done';$('left').textContent=k?`${p.d} of ${p.t} steps done, ${k} left`:`All ${p.t} steps done`;$('pts').textContent=G.pts+' points';$('pbar').firstChild.style.width=p.pc+'%';$('pbar').setAttribute('aria-valuenow',p.pc)}
+let miss=0,tries=0,solved=false,token=0;
+function win(pts=100){if(solved)return;solved=true;const id=G.lv+'-'+G.st;if(!G.got[id]){G.got[id]=1;G.pts+=Math.max(20,pts-30*tries)}save();$('next').disabled=false}
+const lose=()=>{tries++;miss++};
+const say=(t,bad)=>{const f=$('fb');if(!f)return;f.innerHTML=t?`<div class="note${bad?' bad':''}">${t}</div>`:'';if(t)f.scrollIntoView({block:'nearest'})};
+const slider=(id,l,a,b,st,v,f)=>`<label class="sl" for="${id}"><span>${l}</span><output id="${id}o">${f(v)}</output><input id="${id}" type="range" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
+const onS=(id,f,g)=>$(id).oninput=e=>{const v=+e.target.value;$(id+'o').textContent=f(v);g(v)};
+const mm=v=>n2(v)+' mm';
+/* one question at a time; resolves when answered correctly */
+function ask(q,opts,right,why,no,box='w'){const el=$(box);el.innerHTML=`<p class="q">${q}</p><div class="opt">${opts.map((o,i)=>`<button data-i="${i}">${o}</button>`).join('')}</div>`;const mine=token;
+ return new Promise(r=>el.querySelectorAll('.opt button').forEach(b=>b.onclick=()=>{if(+b.dataset.i!==right){lose();b.disabled=true;return say(typeof no==='object'?no[b.dataset.i]:no,1)}b.className='on';el.querySelectorAll('.opt button').forEach(x=>x.disabled=true);say(why);if(mine===token)r(true)}))}
+const cont=(txt='Continue')=>new Promise(r=>{const b=document.createElement('button');b.className='go';b.textContent=txt;const d=document.createElement('div');d.className='row';d.append(b);$('fb').append(d);d.scrollIntoView({block:'nearest'});b.onclick=()=>{say('');r()}});
+const POSI='<svg viewBox="0 0 20 20" aria-label="position"><circle cx="10" cy="10" r="5.5"/><path d="M10 0v20M0 10h20"/></svg>';
+const fcf=o=>`<span class="fcf"><span>${POSI}</span><span>Ø0.36</span>${[0,1,2].map(i=>o[i]?`<span>${o[i]}</span>`:'<span class="gap">?</span>').join('')}</span>`;
+const bars=(rows,lim,max)=>`<div class="bars">${rows.map(([l,v])=>`<div class="${v==null||v<=lim+1e-9?'':'r'}"><span>${l}</span><span><i style="width:${v==null?0:Math.min(100,v/max*100)}%"></i><u style="left:${lim/max*100}%"></u></span><b>${v==null?'?':n3(v)+(v<=lim+1e-9?' ✓':' ✕')}</b></div>`).join('')}</div>`;
+function plot(p,pm,lab=''){const s=250,x=clamp(p[0]*s,-96,96),y=clamp(-p[1]*s,-86,86);return`<svg viewBox="-104 -94 208 188" role="img" aria-label="Hole centre ${n2(p[0])} across and ${n2(p[1])} up from its true place"><path d="M-104 0H104M0-94V94" stroke="var(--soft)" stroke-width=".7"/>${pm?`<rect x="${-TOL*s}" y="${-TOL*s}" width="${2*TOL*s}" height="${2*TOL*s}" fill="var(--frame)" fill-opacity=".4" stroke="var(--ink)" stroke-width="2"/>`:`<circle r="${POS/2*s}" fill="var(--frame)" fill-opacity=".4" stroke="var(--ink)" stroke-width="2"/>`}<path d="M0 0H${x}V${y}" fill="none" stroke="var(--red)" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="6.5" fill="var(--teal)" stroke="var(--bg)" stroke-width="2"/></svg>`}
+const dwg=f=>`<svg class="dw" viewBox="0 0 300 ${f?196:176}" role="img" aria-label="Drawing of the plate ${f?'with datum letters A, B and C':'with dimensions from two edges and no datum letters'}"><g fill="none" stroke="var(--ink)" stroke-width="2"><path d="M70 14H196l18 18V122H70Z"/>${[[106,43],[178,43],[106,93],[178,93]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="7"/>`).join('')}<path d="M262 14V122H278V14Z"/></g><g stroke="var(--ink)" stroke-width="1" fill="none"><path d="M106 104V146M70 126V146M70 142H106M99 93H44M66 122H44M48 93V122"/></g><text x="74" y="162">25.4${f?'':' ±0.127'}</text><text x="2" y="112">20.32</text>${f?`<g fill="var(--frame)" stroke="#141414" stroke-width="2"><path d="M278 58h6"/><rect x="238" y="58" width="18" height="20"/><rect x="142" y="130" width="18" height="20"/><rect x="38" y="44" width="18" height="20"/></g><g style="font-weight:700"><text x="242" y="73" style="fill:#141414">A</text><text x="146" y="145" style="fill:#141414">B</text><text x="42" y="59" style="fill:#141414">C</text></g><path d="M256 68h22M151 130v-8M56 54h14" stroke="var(--ink)"/>`:''}</svg>`;
+const names=o=>[...o].join(', ');
+
+/* tap surfaces in an order; each one seats for real */
+function press(o={}){return new Promise(res=>{const target=o.order,mine=token;let done='';const el=$(o.box||'w'),sh=o.shuffle||['C','A','B'];
+ el.innerHTML=`<div class="row">${sh.map(f=>`<button data-f="${f}">Push ${f}, ${NAME[f]}</button>`).join('')}</div>${o.count?'<p class="big" id="df">6 movements left</p>':''}`;S.wob='*';draw();let busy=false;
+ el.querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(busy)return;const f=b.dataset.f;if(f!==target[done.length]){lose();return say(`Not yet. The frame puts ${target[done.length]} ${['first','second','third'][done.length]}.`,1)}busy=true;b.className='on';b.disabled=true;done+=f;S.wob='';const s=seat(target);if(!await glide(partial(target,done))||mine!==token)return;S.hits=Object.fromEntries([...done].map(x=>[x,s.hits[x]]));S.cnt=counts(target);for(const x of'ABC')if(!done.includes(x))delete S.cnt[x];tags();S.wob=done.length<3?done:'';const k=freeOf(done).length;if($('df'))$('df').textContent=k+(k===1?' movement':' movements')+' left';o.on?.(f,done.length);busy=false;draw();if(done.length===3){el.querySelector('.row').remove();res(true)}})})}
+
+/* ---------- stages ---------- */
+const TX={A:'<b>A, the back face.</b> The largest surface. It rests flat against whatever the plate is bolted to.',B:'<b>B, the bottom edge.</b> The plate can stand on this.',C:'<b>C, the left edge.</b> The plate can be pushed sideways against a stop here.'};
+const FR=[['pos','<b>What is controlled.</b> The circle with a cross means <b>position</b>: how far a hole may be from its perfect place.'],['tol','<b>How much error.</b> Each hole centre must stay inside a circle 0.36 mm wide.'],['A','<b>First datum, 3 points.</b> Push the back face against its plane before anything else.'],['B','<b>Second datum, 2 points.</b> Keep A flat, then push the bottom edge down.'],['C','<b>Third datum, 1 point.</b> Keep both, then slide left until it touches.']];
+const CASE=[['ABC','The plate is <b>bolted flat against a wall</b>. It <b>rests along a shelf</b> under its bottom edge. A small stop <b>just touches</b> its left edge.'],['ACB','The plate is <b>bolted flat against a wall</b>. Its left edge is <b>pressed along a guide rail</b>. The bottom edge <b>just touches</b> a small peg.'],['BCA','The plate <b>stands on its bottom edge</b> on a machine table, and that edge carries the load. The left edge is <b>pushed along a fence</b>. The back <b>just touches</b> a small stop.']];
+const DESK=[
+ [{},'ABC','A routine plate','It was drilled while held on A, B, C and checked the same way. Setup and frame match, so the errors stay small.'],
+ [{drill:'ACB'},'ABC','Drilled in another setup','The machinist held it on A, C, B. The frame says A, B, C. The holes follow the wrong edge, so the plate is scrap.'],
+ [{drill:'ACB'},'ACB','Same plate, new drawing','This is the plate you just rejected. The new drawing says A, C, B, which matches how it was drilled, so now it passes. The metal is identical. <b>The frame decides.</b>'],
+ [{err:[[.03,-.02],[.24,.07],[-.02,.025],[.03,.02]]},'ABC','One stray hole','The top right hole was drilled in the wrong place. The setup is right and it still fails. A clear frame does not save bad parts. It makes everyone reject them.']];
+const ST=[
+{n:'Meet the plate',d:'Three surfaces, and why none is perfect',s:[
+ {t:'Three surfaces matter',do:'Tap the labels A, B and C on the plate.',b:'<p>This plate has four bolt holes. To say where a hole is, you must measure <b>from</b> something. A surface you measure from is called a <b>datum feature</b>, and it gets a letter.</p><div id="fb"></div>',
+  go(){let c=0;set({planes:'',ex:1,seen:{},onTag:f=>{if(!S.seen[f]){S.seen[f]=1;c++}S.hi=f;view({A:'back',B:'low',C:'left'}[f]);tags();say(TX[f]+(c<3?` <br>${3-c} left to find.`:' <br>All three found.'));if(c===3)win()}},[0,0,0,0,0,0]);view('iso')}},
+ {t:'It looks perfect. It is not.',do:'Slide all the way to 25× and watch the edges.',b:`<p>No machine cuts a perfectly flat or square surface. The errors here are about 0.3 mm, roughly three sheets of paper.</p>${slider('s','Magnify the errors',1,25,1,1,v=>v+'×')}<div id="fb"></div>`,
+  go(){set({planes:'',ex:1},[0,0,0,0,0,0]);view('front');onS('s',v=>v+'×',v=>{S.ex=v;rebuild();if(v>=25){say('Now you can see it. The edges are wavy, and the left edge leans: it is <b>not square</b> to the bottom edge. From here on, the game draws errors 25× larger.');win()}})}}]},
+{n:'Hold it still',d:'Three planes, and the 3-2-1 rule',s:[
+ {t:'Two points and it settles',do:'Tilt the plate until it stops rocking on the bottom plane.',b:`<p>The datum planes are perfect. The plate is not. So it only ever touches at its <b>high spots</b>.</p>${slider('s','Tilt',-4,6,.1,5,v=>(v>0?'+':'')+v.toFixed(1))}<p class="big" id="gp"></p><div id="fb"></div>`,
+  go(){const full=seatWith({}, 'ABC');set({planes:'AB',tags:['B']});view('front');const s=full,q=s.q.slice();q[0]+=.7;const f=v=>{let r=s.q[5]+v/1000,near=Math.abs(v)<.15;if(near)r=s.q[5];const g=PTS.B.map(p=>r*p[0]-q[3]*p[2]+FACE.B.h(p)),lo=Math.min(...g),i=g.indexOf(lo);q[5]=r;q[1]=-lo;cur=q.slice();S.hits={B:near?s.hits.B:[PTS.B[i]]};S.cnt={B:near?2:1};tags();const gap=near?0:Math.max(...s.hits.B.map(p=>r*p[0]-q[3]*p[2]+FACE.B.h(p)-lo));$('gp').textContent=near?'2 points touch. It is stable.':`1 point touches. Gap ${n2(gap)} mm.`;if(near){stamp('Settled',1);say('On one point the plate rocks. On <b>two points</b> the edge cannot tilt any more.');win()}};f(5);onS('s',v=>(v>0?'+':'')+v.toFixed(1),f)}},
+ {t:'Take away six movements',do:'Push the surfaces in the order A, B, C.',b:'<p>A loose plate can slide three ways and turn three ways. Each datum takes some of that freedom away.</p><div id="w"></div><div id="fb"></div>',
+  async go(){set();view('iso');const M=['<b>A takes 3 points</b>, like a three-legged stool. It cannot tip or move back. The faint dots are behind the plate.','<b>B takes 2 points.</b> A already stopped the tipping, so two are enough to stop it dropping or turning.','<b>C takes 1 point.</b> Only one slide was left. The plate is now fully held. Together the three planes are the <b>datum reference frame</b>.'];await press({order:'ABC',count:1,on:(f,k)=>say(M[k-1])});stamp('Held still',1);win()}},
+ {t:'The 3-2-1 rule',do:'Answer three quick questions.',b:'<div id="w"></div><div id="fb"></div>',async go(){seated({},'ABC');S.cnt=null;tags();view('iso');const o=['1 point','2 points','3 points'];
+   await ask('How many points does the <b>first</b> datum touch?',o,2,'Three, like a stool.','Think of the fewest legs a stool can stand on.');await cont();await ask('And the <b>second</b>?',o,1,'Two. The first datum has already stopped the plate tipping.','Remember tilting the plate until it settled.');await cont();await ask('If the order is <b>B, C, A</b>, which surface gets 3 points?',['A','B','C'],1,'B, because it is written first. <b>The order decides the contact, not the letter.</b>','The letter itself does not matter. Its place in the order does.');await sit('BCA');win()}}]},
+{n:'No order written',d:'What implied datums do to a measurement',s:[
+ {t:'A drawing with something missing',do:'Look for the datum letters on this drawing.',b:`${dwg(0)}<p>The holes are dimensioned from the bottom and left edges. Which edge do you push first? Do you lay the back flat first?</p><div id="w"></div><div id="fb"></div>`,
+  async go(){seated({},'ABC');view('front');await ask('What does the drawing say about the order?',['A, B, C','Bottom edge first','Nothing'],2,'Nothing at all. The reader has to guess. These are called <b>implied datums</b>.','Search the drawing again. Is there a letter or an order anywhere?');win()}},
+ {t:'Three people, three guesses',do:'Let each department seat the plate.',b:'<p>It is the same plate every time. Black rods show where the drawing wants the holes. A rod turns red if its hole is too far away.</p><div class="row" id="w"></div><div id="fb"></div>',
+  go(){seated({},'ABC');S.cnt=null;S.hits=null;cur=[...LOOSE];S.wob='*';S.pins=HOLES.map(()=>({}));tags();view('front');const X=['<b>Engineering: A, B, C.</b> The bottom edge gets 2 points. The holes line up.','<b>Manufacturing: A, C, B.</b> The leaning left edge gets 2 points, so the whole plate turns with it. Two holes swing away.','<b>Inspection: B, C, A.</b> The bottom edge gets 3 points and the back only 1, so the plate leans. Try the Side view.'],s=new Set;$('w').innerHTML=DEPT.map((d,i)=>`<button data-i="${i}">${d[0]}</button>`).join('');
+   $('w').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i;$('w').querySelectorAll('button').forEach(x=>x.className=x===b?'on':'');S.pins=HOLES.map(()=>({}));say(X[i]);s.add(i);if(await sit(DEPT[i][1]))hole(measure(DEPT[i][1],1));if(s.size===3)win()})}},
+ {t:'Measure the same plate three times',do:'Press each department to read its worst hole error.',b:'<p>The drawing allows each hole to be off by up to <b>0.127 mm</b> across or up. The black line on each bar is that limit.</p><div id="br"></div><div class="row" id="b"></div><div id="w"></div><div id="fb"></div>',
+  go(){seated({pins:HOLES.map(()=>({}))},'ABC');view('front');const v=[null,null,null];$('b').innerHTML=DEPT.map((d,i)=>`<button data-i="${i}">${d[0]}</button>`).join('');const u=()=>$('br').innerHTML=bars(DEPT.map((d,i)=>[d[0],v[i]]),TOL,.3);u();$('b').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const d=DEPT[+b.dataset.i];if(!await sit(d[1])||!$('br'))return;const m=measure(d[1],1);hole(m);const first=v.includes(null);v[+b.dataset.i]=m.worst;u();if(first&&!v.includes(null)){$('b').remove();await ask('The numbers disagree. What changed?',['The plate','The gauge','The order'],2,'Only the order. The metal is identical, yet two departments accept it and one rejects it.','Nobody cut or swapped anything between measurements.');win()}})}}]},
+{n:'The cost of guessing',d:'Good parts scrapped, bad parts shipped',s:[
+ {t:'You work in Manufacturing',do:'You seat it on A, C, B. Accept or reject?',b:'<div id="br"></div><div id="w"></div><div id="fb"></div>',
+  async go(){seated({},'ACB');view('front');const m=measure('ACB',1);hole(m);$('br').innerHTML=bars([['Your reading',m.worst]],TOL,.3);await ask('Limit 0.127 mm. Your decision?',['Accept','Reject'],1,'By your setup, that is the honest answer. Into the scrap bin. But the machine it goes into holds the plate on <b>A, B, C</b>.','Your reading is past the black line.');await cont('Try it in the machine');S.pins=null;await sit('ABC');if(!$('br'))return;const g=measure('ABC',1);await pinsIn(g);$('br').innerHTML=bars([['Your reading',m.worst],['In the machine',g.worst]],TOL,.3);stamp('It fits',1);say('Every pin goes in. <b>You scrapped a good part</b>, because the drawing never told you the order.');win()}},
+ {t:'Now the dangerous one',do:'A new plate, drilled on A, C, B. Accept or reject?',b:'<div id="br"></div><div id="w"></div><div id="fb"></div>',
+  async go(){seated({drill:'ACB'},'ACB');view('front');const m=measure('ACB',1);hole(m);$('br').innerHTML=bars([['Your reading',m.worst]],TOL,.3);await ask('Limit 0.127 mm. Your decision?',['Accept','Reject'],0,'It looks perfect in your setup, so it ships.','The reading is well inside the limit.');await cont('Try it in the machine');S.pins=null;await sit('ABC');if(!$('br'))return;const g=measure('ABC',1);await pinsIn(g);$('br').innerHTML=bars([['Your reading',m.worst],['In the machine',g.worst]],TOL,.3);stamp('Blocked',0);say('The pins hit solid metal. <b>A bad part was accepted.</b> This is worse than scrap: it is found by the customer.');win()}},
+ {t:'Find the cause',do:'Slide until all three departments accept the plate, then go to zero.',b:`<p>Something about this plate makes the order matter.</p>${slider('s','How much the left edge leans',0,.3,.01,.3,mm)}<div id="br"></div><div id="fb"></div>`,
+  go(){seated({pins:HOLES.map(()=>({}))},'ACB');view('front');const u=()=>{const a=seat('ACB');cur=a.q.slice();S.hits=a.hits;hole(measure('ACB',1));const r=DEPT.map(d=>[d[0],measure(d[1],1).worst]);$('br').innerHTML=bars(r,TOL,.3);return r};u();onS('s',mm,v=>{S.sq=v;rebuild();const r=u();if(v<=.001){say('With the left edge square, the order hardly matters. <b>Real edges are never square</b>, so the drawing must state the order.');win()}else if(r.every(x=>x[1]<=TOL))say('All three accept it now, but their numbers still differ. Keep going to zero.')})}}]},
+{n:'Write the order',d:'The feature control frame fixes it',s:[
+ {t:'One frame, no guessing',do:'Tap each box from left to right.',b:`${dwg(1)}<p>The surfaces now carry letters. This <b>feature control frame</b> is written beside the holes.</p><div class="row" id="w"></div><div id="fb"></div>`,
+  go(){set({pins:null});S.wob='*';view('iso');$('w').innerHTML=`<span class="fcf"><button data-i="0" aria-label="Position symbol">${POSI}</button><button data-i="1">Ø0.36</button><button data-i="2">A</button><button data-i="3">B</button><button data-i="4">C</button></span>`;const s=new Set,full=seat('ABC');$('w').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i;b.className='seen';s.add(i);say(FR[i][1]);if(s.size===5)win();if(i>1){const d='ABC'.slice(0,i-1);S.wob='';if(!await glide(partial('ABC',d),600))return;S.hits=Object.fromEntries([...d].map(x=>[x,full.hits[x]]));S.cnt=Object.fromEntries([...d].map((x,k)=>[x,3-k]));S.wob=i<4?d:'';tags()}})}},
+ ...CASE.map(([o,txt],i)=>({t:['Write the frame for this job','Same plate, different job','One more job'][i],do:'Tap the letters in the order the job needs.',b:`<p>${txt}</p>${i?'':'<p>The surface that does the most work goes first.</p>'}<div class="row" id="fr"></div><div class="row" id="w"></div><div id="fb"></div>`,
+  go(){set();S.wob='*';view(i===2?'side':'iso');let p='';const HN2=['Which surface is held hardest? That is the first datum.','Which edge is located along its length? It needs 2 points.','The last one only touches at 1 point.'],u=()=>$('fr').innerHTML=fcf(p);u();$('w').innerHTML=['A','B','C'].map(f=>`<button data-f="${f}">${f}, ${NAME[f]}</button>`).join('');
+   $('w').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const f=b.dataset.f;if(f!==o[p.length]){lose();return say(HN2[p.length],1)}p+=f;b.disabled=true;b.className='on';u();if(p.length<3)return say(p.length===1?`${f} is first, with 3 points. What is next?`:`${f} is second, with 2 points. One left.`);say(`<b>${names(o)}.</b> ${['Flat first, along the shelf second, a light touch last.','The guide rail now matters more than the peg, so C moves ahead of B.','The bottom edge carries the load, so it goes first, even though the back face is larger.'][i]}`);win();if(await sit(o))stamp('Seated',1)})}})),
+ {t:'Now everyone agrees',do:'Let each department read the frame and measure.',b:`<div class="row">${fcf('ABC')}</div><div id="br"></div><div class="row" id="b"></div><div id="fb"></div>`,
+  go(){set({pins:HOLES.map(()=>({}))});S.wob='*';view('front');const v=[null,null,null];$('b').innerHTML=DEPT.map((d,i)=>`<button data-i="${i}">${d[0]}</button>`).join('');const u=()=>$('br').innerHTML=bars(DEPT.map((d,i)=>[d[0],v[i]]),POS,.6);u();$('b').querySelectorAll('button').forEach(b=>b.onclick=async()=>{cur=[...LOOSE];S.pins=HOLES.map(()=>({}));if(!await sit('ABC')||!$('br'))return;const m=measure('ABC');hole(m);v[+b.dataset.i]=m.worst;u();b.className='on';if(!v.includes(null)){stamp('Same answer',1);say('One plate, one setup, one number. That is what makes parts <b>interchangeable</b>.');win()}})}}]},
+{n:'Measure a hole',d:'Turn x and y errors into one number',s:[
+ {t:'A round target',do:'Move the hole centre onto the edge of the yellow circle.',b:`<div class="pl"><figure id="pt"></figure><div><p class="big" id="ps"></p><p>The circle is 0.36 mm wide. The hole centre must stay inside.</p></div></div>${slider('x','Error across, x',-.2,.2,.01,.04,mm)}${slider('y','Error up, y',-.2,.2,.01,.03,mm)}<div id="fb"></div>`,
+  go(){const e=[[0,0],[.04,.03],[0,0],[0,0]];const u=()=>{S.err=e;rebuild();const s=seat('ABC');cur=s.q.slice();S.hits=null;const d=2*Math.hypot(...e[1]);S.pins=e.map((_,i)=>({bad:i===1&&d>POS}));$('pt').innerHTML=plot(e[1]);$('ps').textContent=`Position Ø${n2(d)}`;draw();if(d>=.34&&d<=.365){say(`The centre is ${n2(d/2)} from the middle, half the width of the circle. So <b>position is twice the distance</b>. That lets you compare it directly with Ø0.36.`);win()}else if(d>.365)say('Outside the circle now. Bring it back to the edge.',1)};set({sq:0,tl:0,wv:0,err:e},[0,0,0,0,0,0]);S.tags=[];tags();view('front');u();onS('x',mm,v=>{e[1][0]=v;u()});onS('y',mm,v=>{e[1][1]=v;u()})}},
+ ...[[.09,.12],[.12,.16]].map(([x,y],i)=>({t:i?'One more hole':'Do the sum',b:`<div class="pl"><figure>${plot([x,y])}</figure><div><p>x error <b>${n2(x)}</b><br>y error <b>${n2(y)}</b></p></div></div><div class="boxes" id="bx"></div><div id="w"></div><div id="fb"></div>`,
+  async go(){set({sq:0,tl:0,wv:0,err:[[0,0],[x,y],[0,0],[0,0]],pins:HOLES.map(()=>({}))},[0,0,0,0,0,0]);S.tags=[];tags();view('front');const d=Math.hypot(x,y),ok=2*d<=POS,B=(a,b)=>$('bx').innerHTML=`<div class="${a?'f':''}">${a||'?'}<small>Distance</small></div><span>× 2 =</span><div class="${b?'f':''}">${b||'?'}<small>Position</small></div>`;B();
+   const o=[n2(d),n2(x+y),n2(y)].sort();await ask(`Distance from the middle: √(${n2(x)}² + ${n2(y)}²) = ?`,o,o.indexOf(n2(d)),`Distance ${n2(d)}. A right-angled triangle, so Pythagoras.`,'Do not add x and y. Square each one, add, then take the root.');if(!$('bx'))return;B(n2(d));
+   const o2=[n2(d/2),n2(d),n2(2*d)];await ask('Position is twice the distance. So?',o2,2,`Position Ø${n2(2*d)}.`,'Double it, to compare with the full width of the circle.');if(!$('bx'))return;B(n2(d),n2(2*d));
+   await ask('The frame allows Ø0.36. Your decision?',['Accept','Reject'],ok?0:1,ok?`${n2(2*d)} is less than 0.36. Accept.`:`${n2(2*d)} is more than 0.36. Reject.`,'Compare your position with 0.36.');S.pins=S.pins.map((_,k)=>({bad:k===1&&!ok}));draw();stamp(ok?'Accept':'Reject',ok);win()}}))]},
+{n:'Inspection desk',d:'Seat, measure and judge four plates',s:DESK.map(([p,o,t,why])=>({t,do:'Push the surfaces in the order of the frame.',b:`<div class="row">${fcf(o)}</div><div id="w"></div><div id="fb"></div>`,
+  async go(){set({...p});view('iso');const sh=[...'ABC'].sort(()=>Math.random()-.5);await press({order:o,shuffle:sh});const m=measure(o),d=m.dev[m.wi],r=Math.hypot(...d.p),mine=token;$('body').querySelector('.do').textContent='Work out the position, then decide.';view('front');say('');
+   $('w').insertAdjacentHTML('beforebegin',`<div class="pl"><figure>${plot(d.p)}</figure><div><p>Worst hole: <b>${HN[m.wi].toLowerCase()}</b><br>x error <b>${n2(Math.abs(d.p[0]))}</b>, y error <b>${n2(Math.abs(d.p[1]))}</b><br>Distance <b>${n3(r)}</b></p></div></div>`);
+   await ask('Allowed position is Ø0.36. Accept or reject?',['Accept','Reject'],m.ok?0:1,'',`Double the distance: 2 × ${n3(r)} = ${n3(2*r)}. Compare that with 0.36.`);if(mine!==token)return;await pinsIn(m);stamp(m.ok?'Accept':'Reject',m.ok);say(`<b>Position Ø${n3(m.worst)}.</b> ${why}`);win()}}))},
+{n:'Order rush',d:'Eight quick questions, three lives',s:[{t:'Order rush',b:'<div id="w"></div><div id="fb"></div><div id="nx"></div>',go(){rush()}}]},
+{n:'Open lab',d:'Change any error and try all six orders',lab:1,s:[{t:'Open lab',b:'<div id="w"></div>',go(){lab();$('next').disabled=false}}]}
+];
+function seatWith(o,ord){const k={...S};Object.assign(S,S0,o);const r=seat(ord);Object.assign(S,k);return r}
+const rnd=a=>a[Math.floor(Math.random()*a.length)],ORD=['ABC','ACB','BAC','BCA','CAB','CBA'];
+function rush(){let k=0,lives=3,sc=0,run=0;
+ const make=()=>{const o=rnd(ORD),t=k%4,others=ORD.filter(x=>x!==o).sort(()=>Math.random()-.5).slice(0,2);
+  if(t===0){const f=rnd([...o]);return{o,h:`<div class="row">${fcf(o)}</div>`,q:`How many points does <b>${f}, the ${NAME[f]}</b>, touch?`,a:['1','2','3'],r:2-o.indexOf(f),w:`${f} is ${['first, so 3','second, so 2','third, so 1'][o.indexOf(f)]}.`}}
+  if(t===3){const[x,y]=rnd([[.06,.08],[.09,.12],[.12,.16],[.08,.15],[.05,.12],[.15,.2]]),p=2*Math.hypot(x,y);return{o,h:`<div class="pl"><figure>${plot([x,y])}</figure><div><p>x error <b>${n2(x)}</b><br>y error <b>${n2(y)}</b><br>Allowed <b>Ø0.36</b></p></div></div>`,q:'Accept or reject this hole?',a:['Accept','Reject'],r:p<=POS?0:1,w:`2 × √(${n2(x)}² + ${n2(y)}²) = ${n2(p)}, which is ${p<=POS?'inside':'over'} 0.36.`}}
+  const opts=[o,...others].sort(),h=t===1?`<p>${[...'ABC'].map(f=>`${f} touches <b>${3-o.indexOf(f)}</b>`).join(', ')}.</p>`:`<p>The ${NAME[o[0]]} is <b>clamped hard</b>. The ${NAME[o[1]]} is <b>located along a rail</b>. The ${NAME[o[2]]} <b>just touches</b> a stop.</p>`;
+  return{o,h,q:'Which frame is this?',a:opts.map(x=>[...x].join(' | ')),r:opts.indexOf(o),w:`3 points, then 2, then 1: <b>${names(o)}</b>.`}};
+ const next=()=>{const Q=make();set();S.wob='*';view(k%4===3?'front':'iso');say('');$('nx').innerHTML='';$('w').innerHTML=`<p><b>Question ${k+1} of 8.</b> ${lives} ${lives===1?'life':'lives'}, ${sc} points${run>1?`, streak of ${run}`:''}</p>${Q.h}<p class="q">${Q.q}</p><div class="opt">${Q.a.map((a,i)=>`<button data-i="${i}">${a}</button>`).join('')}</div>`;$('panel').scrollTop=0;
+  $('w').querySelectorAll('.opt button').forEach(b=>b.onclick=()=>{$('w').querySelectorAll('.opt button').forEach((x,i)=>{x.disabled=true;if(i===Q.r)x.className='on'});const y=+b.dataset.i===Q.r;k++;if(y){run++;sc+=100+20*(run-1)}else{run=0;lives--}stamp(y?'Correct':'Not this one',y);say(Q.w,!y);if((k-1)%4!==3)sit(Q.o);const end=k>=8||!lives;$('nx').innerHTML=`<div class="row"><button class="go">${end?'See result':'Next question'}</button></div>`;$('nx').querySelector('button').onclick=end?fin:next;$('nx').scrollIntoView({block:'end'})})};
+ const fin=()=>{G.best=Math.max(G.best,sc);G.pts+=sc;say('');$('nx').innerHTML='';$('w').innerHTML=`<p class="big">${sc} points</p><p>${lives?'You finished all eight.':`Out of lives after question ${k}. Play again to complete this stage.`} Your best is ${G.best}.</p><div class="row"><button class="go">Play again</button></div>`;$('w').querySelector('button').onclick=rush;miss=3-lives;if(lives){win(0);G.stars[G.lv]=Math.max(G.stars[G.lv]||0,lives)}save()};
+ $('w').innerHTML=`<p>Read the frame, count the points, judge the hole. Finish all eight with at least one life left.</p><p>Your best is ${G.best}.</p><div class="row"><button class="go">Start</button></div>`;set();S.wob='*';view('iso');$('w').querySelector('button').onclick=next}
+let LAB={o:'ABC',drill:'ABC',sq:.3,tl:.1,wv:.04,ex:25};
+function lab(){const L=LAB;$('w').innerHTML=`<p>Pick the order in the frame, then change the plate.</p><div class="row"><span class="fcf"><span>${POSI}</span><span>Ø0.36</span></span></div><div class="opt" id="os" style="grid-template-columns:repeat(3,1fr)">${ORD.map(o=>`<button data-o="${o}">${[...o].join(' | ')}</button>`).join('')}</div><div id="vd"></div><div class="row"><button class="go" id="pin">Try the pins</button><button id="rs">Reset plate</button><button id="pf">Perfect surfaces</button></div>
+ <h3>The plate was drilled while held on</h3><div class="opt" id="dr" style="grid-template-columns:repeat(3,1fr)">${ORD.map(o=>`<button data-o="${o}">${[...o].join(' | ')}</button>`).join('')}</div>
+ <h3>Errors on the plate</h3>${slider('sq','Left edge out of square',0,.5,.01,L.sq,mm)}${slider('tl','Bottom edge out of square, front to back',0,.2,.01,L.tl,mm)}${slider('wv','Waviness of every surface',0,.1,.005,L.wv,v=>n3(v)+' mm')}${slider('ex','Draw errors larger by',1,40,1,L.ex,v=>v+'×')}
+ <h3>The same plate in all six orders</h3><div id="al"></div><h3>Each hole in your order</h3><div class="four" id="fo"></div>`;
+ const u=async(anim)=>{Object.assign(S,{sq:L.sq,tl:L.tl,wv:L.wv,ex:L.ex,drill:L.drill});rebuild();const m=measure(L.o);$('os').querySelectorAll('button').forEach(b=>b.className=b.dataset.o===L.o?'on':'');$('dr').querySelectorAll('button').forEach(b=>b.className=b.dataset.o===L.drill?'on':'');
+  $('vd').innerHTML=`<div class="note${m.ok?'':' bad'}"><b>${m.ok?'Accepted':'Rejected'}.</b> Worst position Ø${n3(m.worst)}, ${HN[m.wi].toLowerCase()} hole.</div>`;$('al').innerHTML=bars(ORD.map(o=>[names(o),measure(o).worst]),POS,.9);$('fo').innerHTML=m.dev.map((d,i)=>`<figure>${plot(d.p)}<figcaption><b>${HN[i]}</b><br>Ø${n3(d.val)}</figcaption></figure>`).join('');
+  if(anim){S.pins=HOLES.map(()=>({}));if(!await sit(L.o))return}else{cur=m.q.slice();S.hits=m.hits;S.cnt=counts(L.o);tags()}hole(m)};
+ set({...L});view('iso');u();$('os').querySelectorAll('button').forEach(b=>b.onclick=()=>{L.o=b.dataset.o;u(1)});$('dr').querySelectorAll('button').forEach(b=>b.onclick=()=>{L.drill=b.dataset.o;u()});
+ for(const[k,f]of[['sq',mm],['tl',mm],['wv',v=>n3(v)+' mm'],['ex',v=>v+'×']])onS(k,f,v=>{L[k]=v;u()});
+ $('pin').onclick=async()=>{const m=measure(L.o);if(await pinsIn(m))stamp(m.ok?'Fits':'Blocked',m.ok)};$('rs').onclick=()=>{LAB={o:L.o,drill:'ABC',sq:.3,tl:.1,wv:.04,ex:25};lab()};$('pf').onclick=()=>{Object.assign(L,{sq:0,tl:0,wv:0});lab()}}
+
+/* ---------- navigation ---------- */
+function show(l,s){const L=ST[l],p=L.s[s];token++;if(s===0)miss=0;G.lv=l;G.st=s;save();tries=0;solved=false;$('next').disabled=!(L.lab||isDone(l,s));$('body').innerHTML=`<h2>${p.t}</h2>${p.do?`<p class="do">${p.do}</p>`:''}${p.b}`;$('panel').scrollTop=0;$('stamp').className='';$('back').disabled=!l&&!s;$('dots').textContent=L.lab?'Optional':`Stage ${l+1}, step ${s+1} of ${L.s.length}`;$('next').textContent=s===L.s.length-1?(l===ST.length-1?'All stages':'Next stage'):'Next';p.go()}
+$('next').onclick=()=>{const L=ST[G.lv];if(G.st<L.s.length-1)return show(G.lv,G.st+1);if(!L.lab&&L.n!=='Order rush')G.stars[G.lv]=Math.max(G.stars[G.lv]||0,miss<2?3:miss<5?2:1);save();G.lv<ST.length-1?show(G.lv+1,0):menu()};
+$('back').onclick=()=>G.st?show(G.lv,G.st-1):show(G.lv-1,ST[G.lv-1].s.length-1);
+let sure=0;
+function menu(){const p=tally(),k=p.t-p.d;sure=0;$('wipe').textContent='Start again from 0%';$('mp').textContent=p.pc+'% complete';$('ml').textContent=k?`${k} ${k===1?'step':'steps'} left out of ${p.t}. The Open lab is extra and is not counted.`:'Every step is finished. The Open lab is there to explore.';$('cont').textContent=p.nx?`Continue: ${ST[p.nx[0]].n}, step ${p.nx[1]+1}`:'Go to the Open lab';$('cont').onclick=()=>{$('menu').hidden=true;show(...(p.nx||[ST.length-1,0]))};
+ $('list').innerHTML=ST.map((l,i)=>`<button data-i="${i}" class="${i===G.lv?'go':''}"><span>${i+1}. ${l.n}</span>${l.lab?'':`<span aria-label="${G.stars[i]||0} of 3 stars">${'★'.repeat(G.stars[i]||0)}${'☆'.repeat(3-(G.stars[i]||0))}</span>`}<small>${l.d}</small>${l.lab?'<em>Optional</em>':`<div class="bar"><i style="width:${cntD(i)/l.s.length*100}%"></i></div><em>${cntD(i)===l.s.length?'Complete':`${l.s.length-cntD(i)} of ${l.s.length} steps left`}</em>`}</button>`).join('');$('list').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('menu').hidden=true;show(+b.dataset.i,0)});$('menu').hidden=false;$('mclose').focus()}
+$('wipe').onclick=()=>{if(!sure){sure=1;$('wipe').textContent='Tap again to erase progress';return}G={pts:0,stars:{},lv:0,st:0,best:0,got:{}};$('menu').hidden=true;show(0,0)};
+$('mbtn').onclick=menu;$('mclose').onclick=()=>{$('menu').hidden=true;$('mbtn').focus()};addEventListener('keydown',e=>{if(e.key==='Escape')$('menu').hidden=true});
+$('tools').querySelectorAll('button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+const boot=d=>{if(d?.lv!=null){G.lv=d.lv;G.st=d.st;if(d.lab)LAB=d.lab}
+ try{init3d();$('load').remove();$('tools').hidden=false}catch(e){console.error(e);G3=null;$('load').textContent='3D could not start in this browser. The lessons and calculations below still work.'}
+ if(!ST[G.lv]?.s[G.st]){G.lv=0;G.st=0}show(G.lv,G.st)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({lv:G.lv,st:G.st,lab:LAB}));
+window.GAME={show,ST,S,measure,seat,tally,get G(){return G},get cur(){return cur}};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
